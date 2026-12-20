@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบยืมคืนหนังสือ</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <h2>ระบบยืมคืนหนังสือ</h2>
+    
+    <div class="search-bar">
+        <input type="text" id="searchInput" placeholder="ค้นหาหนังสือ..." required>
+        <button onclick="searchbook(); setTimeout(() => document.getElementById('searchInput').value = '', 0)">ค้นหา</button>
+        <button onclick="loadbook()">หนังสือทั้งหมด</button>
+        <button onclick="loadcomics()">การ์ตูน</button>
+        <button onclick="loadenglishbooks()">ภาษาอังกฤษ</button>
+        <button onclick="loadcookbook()">หนังสือทำอาหาร</button>
+        <button onclick="loadnovels()">นิทาน</button>
+    </div>
+               
+    <div id="display" class="book-grid"></div>
+
+    <script>
+        async function searchbook() {
+            const display = document.getElementById('display');
+            try {
+                const searchInput = document.getElementById('searchInput').value.trim();
+
+                if (!searchInput) {
+                    display.innerHTML = '<p>กรุณาพิมพ์คำค้นหาก่อน</p>';
+                    return;
+                }
+
+                const response = await fetch(`/api/books/search?q=${encodeURIComponent(searchInput)}`);
+                
+                if (!response.ok) {
+                    throw new Error('server ตอบกลับ ' + response.status);
+                }
+                const books = await response.json();
+
+                let html = '';
+                books.forEach(book => {
+                    html += `
+                        <div class="card">
+                            <h3>${book.namebook}</h3>
+                            <img src="${book.image}" class="book-image">
+                            <p>รหัสหนังสือ: ${book.bookid}</p>
+                            <p>หมวดหมู่: ${book.categoryname || book.categoryid}</p>
+                            <p>สถานะ: ${book.status}</p>
+                            <button onclick="location.href='borrow.html?bookid=${encodeURIComponent(book.bookid)}'">ยืมหนังสือ</button>
+                        </div>
+                    `;
+                });
+
+                display.innerHTML = html || '<p>ไม่พบหนังสือที่ค้นหา</p>';
+            } catch (error) {
+                console.error('Error searching books:', error);
+                display.innerHTML = '<p>เกิดข้อผิดพลาดในการค้นหา</p>';
+            }
+        }
+
+        async function loadbook() {
+            try {
+                const response = await fetch('/api/books_new');
+                const books = await response.json();
+                let html = '';
+               
+                books.forEach(book => {
+                    html += `
+                        <div class="card">
+                            <h3>${book.namebook}</h3>
+                            <img src="${book.image}" class="book-image">
+                            <p>รหัสหนังสือ: ${book.bookid}</p>
+                            <p>หมวดหมู่: ${book.categoryname || book.categoryid}</p>
+                            <p>สถานะ: ${book.status}</p>
+                            <button onclick="location.href='borrow.html?bookid=${encodeURIComponent(book.bookid)}'">ยืมหนังสือ</button>
+                        </div>
+                    `;
+                });
+
+                document.getElementById('display').innerHTML = html;
+            } catch (error) {
+                console.error('Error loading books:', error);
+                document.getElementById('display').innerHTML = '<p>เกิดข้อผิดพลาดในการโหลดข้อมูลหนังสือ</p>';
+            }
+        }
+
+        async function loadcomics() {
+            try {
+                const response = await fetch('/api/books_new');
+                const books = await response.json();
+                let html = '';
+               
+                books.forEach(book => {
+                    if (book.categoryname === 'การ์ตูน') {
+                        html += `
+                            <div class="card">
+                                <h3>${book.namebook}</h3>
+                                <img src="${book.image}" class="book-image">
+                                <p>รหัสหนังสือ: ${book.bookid}</p>
+                                <p>หมวดหมู่: ${book.categoryname || book.categoryid}</p>
+                                <p>สถานะ: ${book.status}</p>
+                                <button onclick="location.href='borrow.html?bookid=${encodeURIComponent(book.bookid)}'">ยืมหนังสือ</button>
+                            </div>
+                        `;
+                    }
+                });
+
+                document.getElementById('display').innerHTML = html || '<p>ไม่พบหนังสือการ์ตูน</p>';
+            } catch (error) {
+                console.error('Error loading comics:', error);
+                document.getElementById('display').innerHTML = '<p>เกิดข้อผิดพลาดในการโหลดข้อมูลหนังสือการ์ตูน</p>';
+            }
+        }
+        
+        async function loadenglishbooks() {
+            try {
+                const response = await fetch('/api/books_new');
+                const books = await response.json();
+                let html = '';
+               
+                books.forEach(book => {
+                    if (book.categoryname === 'ภาษาอังกฤษ') {
+                        html += `
+                            <div class="card">
+                                <h3>${book.namebook}</h3>
+                                <img src="${book.image}" class="book-image">
+                                <p>รหัสหนังสือ: ${book.bookid}</p>
+                                <p>หมวดหมู่: ${book.categoryname || book.categoryid}</p>
+                                <p>สถานะ: ${book.status}</p>
+                                <button onclick="location.href='borrow.html?bookid=${encodeURIComponent(book.bookid)}'">ยืมหนังสือ</button>
+                            </div>
+                        `;
+                    }
+                });
+
+                document.getElementById('display').innerHTML = html || '<p>ไม่พบหนังสือภาษาอังกฤษ</p>';
+            } catch (error) {
+                console.error('Error loading English books:', error);
+                document.getElementById('display').innerHTML = '<p>เกิดข้อผิดพลาดในการโหลดข้อมูลหนังสือภาษาอังกฤษ</p>';
+            }
+        }
+
+        async function loadcookbook() {
+            try {
+                const response = await fetch('/api/books_new');
+                const books = await response.json();
+                let html = '';
+               
+                books.forEach(book => {
+                    if (book.categoryname === 'อาหาร') {
+                        html += `
+                            <div class="card">
+                                <h3>${book.namebook}</h3>
+                                <img src="${book.image}" class="book-image">
+                                <p>รหัสหนังสือ: ${book.bookid}</p>
+                                <p>หมวดหมู่: ${book.categoryname || book.categoryid}</p>
+                                <p>สถานะ: ${book.status}</p>
+                                <button onclick="location.href='borrow.html?bookid=${encodeURIComponent(book.bookid)}'">ยืมหนังสือ</button>
+                            </div>
+                        `;
+                    }
+                });
+
+                document.getElementById('display').innerHTML = html || '<p>ไม่พบหนังสือทำอาหาร</p>';
+            } catch (error) {
+                console.error('Error loading cookbooks:', error);
+                document.getElementById('display').innerHTML = '<p>เกิดข้อผิดพลาดในการโหลดข้อมูลหนังสือทำอาหาร</p>';
+            }
+        }
+
+        async function loadnovels() {
+            try {
+                const response = await fetch('/api/books_new');
+                const books = await response.json();
+                let html = '';
+               
+                books.forEach(book => {
+                    if (book.categoryname === 'นิทาน') {
+                        html += `
+                            <div class="card">
+                                <h3>${book.namebook}</h3>
+                                <img src="${book.image}" class="book-image">
+                                <p>รหัสหนังสือ: ${book.bookid}</p>
+                                <p>หมวดหมู่: ${book.categoryname || book.categoryid}</p>
+                                <p>สถานะ: ${book.status}</p>
+                                <button onclick="location.href='borrow.html?bookid=${encodeURIComponent(book.bookid)}'">ยืมหนังสือ</button>
+                            </div>
+                        `;
+                    }
+                });
+
+                document.getElementById('display').innerHTML = html || '<p>ไม่พบนิทาน</p>';
+            } catch (error) {
+                console.error('Error loading novels:', error);
+                document.getElementById('display').innerHTML = '<p>เกิดข้อผิดพลาดในการโหลดข้อมูลนิทาน</p>';
+            }
+        }
+
+        loadbook();
+    </script>
+</body>
+</html>

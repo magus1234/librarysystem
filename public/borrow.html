@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ยืมหนังสือ</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <h2>ยืมหนังสือ</h2>
+    <div class="container">
+        <div id="alertBox" style="display:none; padding:8px 12px; margin-bottom:10px; border-radius:6px; background:#fee2e2; color:#991b1b;"></div>
+        <div class="card form-box">
+            <form id="borrowForm">
+
+                <div id="bookInfo" class="card form-box"></div>
+
+                <label for="borrowerName">ชื่อผู้ยืม</label>
+                <input type="text" id="borrowerName" required>
+
+                <label for="date">วันที่เริ่มยืม</label>
+                <input type="date" id="date" required>
+
+                <label for="enddate">วันที่สิ้นสุดการยืม (ไม่เกิน 7 วันหลังวันเริ่มยืม)</label>
+                <input type="date" id="enddate" required disabled>
+
+                <div class="buttons">
+                    <button type="submit">ยืนยันการยืม</button>
+                    <button type="button" onclick="location.href='index.html'">ย้อนกลับ</button>
+                </div>
+            </form>
+        </div>
+        <p id="message"></p>
+    </div>
+     <script>
+        const params = new URLSearchParams(location.search);
+        const bookid = params.get('bookid');
+
+        async function loadBook() {
+            const box = document.getElementById('bookInfo');
+
+            if (!bookid) {
+                box.textContent = 'ไม่มีรหัสหนังสือในลิงก์ กรุณากดปุ่ม "ยืมหนังสือ" จากหน้าแรก';
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/books_new');
+                const books = await response.json();
+                const book = books.find(b => String(b.bookid).trim() === bookid.trim());
+
+                if (!book) {
+                    box.textContent = `ไม่พบหนังสือรหัส "${bookid}"`;
+                    return;
+                }
+
+                box.innerHTML = `
+                    <img src="${book.image}" alt="${book.namebook}">
+                    <h3>${book.namebook}</h3>
+                    <p>หมวดหมู่: ${book.categoryname || book.categoryid}</p>
+                    <p>สถานะ: ${book.status}</p>
+                    <p>วันคืนหนังสือ: ${formatMonthDay(book.enddate)}</p>
+                `;
+            } catch (error) {
+                console.error('Error loading book:', error);
+                box.textContent = 'เกิดข้อผิดพลาดในการโหลดข้อมูลหนังสือ';
+            }
+        }
+
+        const startinput = document.getElementById('date');
+        const endinput = document.getElementById('enddate');
+
+        function showAlert(msg, ok = false) {
+            const box = document.getElementById('alertBox');
+            box.textContent = msg;
+            box.style.background = ok ? '#dcfce7' : '#fee2e2';
+            box.style.color = ok ? '#166534' : '#991b1b';
+            box.style.display = 'block';
+        }
+
+        function toDateString(date) {
+            const y = date.getFullYear();
+            const m = String(date.getMonth() + 1).padStart(2, '0');
+            const d = String(date.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function formatMonthDay(dateValue) {
+            if (!dateValue) return '-';
+
+            const cleanDate = String(dateValue).slice(0, 10);
+            const parts = cleanDate.split('-');
+            if (parts.length !== 3) return dateValue;
+
+            const monthshort = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.','ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+
+            const year = Number(parts[0]);
+            const day = Number(parts[2]);
+            const month = Number(parts[1]) - 1;
+            const monthname = monthshort[month];
+
+            if (!day || !monthname || !year) return dateValue;
+                return `${day} ${monthname} ${year}`;
+        }
+
+        startinput.min = toDateString(new Date());
+
+        startinput.addEventListener('change', function () {
+            if (!startinput.value) {
+                endinput.value = '';
+                endinput.disabled = true;
+                return;
+            }
+
+            const [y, m, d] = startinput.value.split('-').map(Number);
+            const maxDate = new Date(y, m - 1, d + 7); 
+
+            endinput.disabled = false;
+            endinput.min = startinput.value;       
+            endinput.max = toDateString(maxDate);  
+
+        
+            if (endinput.value < endinput.min || endinput.value > endinput.max) {
+                endinput.value = '';
+            }
+        });
+
+        document.getElementById('borrowForm').addEventListener('submit', async function (e) {
+            e.preventDefault(); 
+
+            const submitBtn = document.querySelector('#borrowForm button[type="submit"]');
+            const message = document.getElementById('message');
+            const alertBox = document.getElementById('alertBox');
+
+            alertBox.textContent = '';
+            alertBox.style.display = 'none';
+            message.textContent = '';
+
+            const data = {
+                bookid: bookid,
+                borrowername: document.getElementById('borrowerName').value.trim(),
+                status: 'ถูกยืม',
+                date: startinput.value,
+                enddate: endinput.value
+            };
+
+            submitBtn.disabled = true; 
+            message.textContent = 'กำลังบันทึก...';
+
+            try {
+                const response = await fetch('/api/books_new/borrow', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await response.json();
+                message.textContent = '';
+
+                document.getElementById('borrowerName').value = '';
+                startinput.value = '';
+                endinput.value = '';
+                endinput.disabled = true;
+
+                if (response.ok) {
+                    showAlert('บันทึกการยืมเรียบร้อย', true);
+                    setTimeout(() => {
+                        alertBox.textContent = '';
+                        alertBox.style.display = 'none';
+                        message.textContent = '';
+                        location.href = 'index.html';
+                    }, 800);
+                } else {
+                    showAlert(result.message || 'บันทึกไม่สำเร็จ');
+                    submitBtn.disabled = false;
+                }
+            } catch (error) {
+                console.error('Error saving borrow:', error);
+                message.textContent = '';
+                showAlert('เกิดข้อผิดพลาดในการเชื่อมต่อ server');
+                submitBtn.disabled = false;
+            }
+        });
+        
+        loadBook();
+    </script>
+</body>
+</html>
